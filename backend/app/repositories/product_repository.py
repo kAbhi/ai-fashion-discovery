@@ -4,9 +4,10 @@ All database access for products lives here. API route handlers never
 contain SQLAlchemy queries.
 """
 
-from typing import Optional, Sequence
+from collections.abc import Sequence
+from uuid import UUID
 
-from sqlalchemy import or_, select, func
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.product import MerchantListing, Product, ProductVariant
@@ -17,7 +18,7 @@ class ProductRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def get(self, product_id: str) -> Optional[Product]:
+    def get(self, product_id: UUID | str) -> Product | None:
         """Return a product by ID with variants and merchant listings loaded."""
         stmt = (
             select(Product)
@@ -27,7 +28,7 @@ class ProductRepository:
                 joinedload(Product.merchant_listings),
             )
         )
-        return self.session.execute(stmt).scalar_one_or_none()
+        return self.session.execute(stmt).unique().scalar_one_or_none()
 
     def list(
         self,
@@ -72,17 +73,11 @@ class ProductRepository:
 
         # Apply pagination + ordering.
         offset = (page - 1) * page_size
-        stmt = (
-            stmt.order_by(Product.created_at.desc())
-            .offset(offset)
-            .limit(page_size)
-        )
+        stmt = stmt.order_by(Product.created_at.desc()).offset(offset).limit(page_size)
         items = self.session.execute(stmt).scalars().all()
         return items, total
 
-    def list_merchant_listings(
-        self, *, product_id: str
-    ) -> Sequence[MerchantListing]:
+    def list_merchant_listings(self, *, product_id: UUID | str) -> Sequence[MerchantListing]:
         """Return merchant listings for a product."""
         stmt = (
             select(MerchantListing)
@@ -91,9 +86,7 @@ class ProductRepository:
         )
         return self.session.execute(stmt).scalars().all()
 
-    def find_similar(
-        self, *, product_id: str, limit: int = 6
-    ) -> Sequence[Product]:
+    def find_similar(self, *, product_id: UUID | str, limit: int = 6) -> Sequence[Product]:
         """Return products sharing category or tags with the given product."""
         product = self.get(product_id)
         if product is None:
@@ -108,14 +101,9 @@ class ProductRepository:
         if product.brand:
             conditions.append(Product.brand == product.brand)
 
-        stmt = (
-            select(Product)
-            .where(*conditions)
-            .order_by(Product.created_at.desc())
-            .limit(limit)
-        )
+        stmt = select(Product).where(*conditions).order_by(Product.created_at.desc()).limit(limit)
         return self.session.execute(stmt).scalars().all()
 
-    def get_variant(self, variant_id: str) -> Optional[ProductVariant]:
+    def get_variant(self, variant_id: UUID | str) -> ProductVariant | None:
         stmt = select(ProductVariant).where(ProductVariant.id == variant_id)
         return self.session.execute(stmt).scalar_one_or_none()

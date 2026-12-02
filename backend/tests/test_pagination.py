@@ -3,7 +3,7 @@
 from fastapi.testclient import TestClient
 
 
-def _seed_many_products(db_session, count: int = 25):
+def _seed_many_products(clean_db, count: int = 25):
     from app.models.product import MerchantListing, Product, ProductVariant
 
     for i in range(count):
@@ -14,10 +14,10 @@ def _seed_many_products(db_session, count: int = 25):
             gender_audience="unisex",
             is_sample_data=True,
         )
-        db_session.add(p)
-        db_session.flush()
-        db_session.add(ProductVariant(product_id=p.id, size="M", colour="Blue"))
-        db_session.add(
+        clean_db.add(p)
+        clean_db.flush()
+        clean_db.add(ProductVariant(product_id=p.id, size="M", colour="Blue"))
+        clean_db.add(
             MerchantListing(
                 product_id=p.id,
                 merchant="TestMerchant",
@@ -27,11 +27,11 @@ def _seed_many_products(db_session, count: int = 25):
                 is_sample_data=True,
             )
         )
-    db_session.flush()
+    clean_db.flush()
 
 
-def test_default_page_size(client: TestClient, db_session):
-    _seed_many_products(db_session, count=25)
+def test_default_page_size(client: TestClient, clean_db):
+    _seed_many_products(clean_db, count=25)
     response = client.get("/api/v1/products")
     assert response.status_code == 200
     body = response.json()
@@ -41,8 +41,8 @@ def test_default_page_size(client: TestClient, db_session):
     assert body["total_pages"] == 2
 
 
-def test_second_page(client: TestClient, db_session):
-    _seed_many_products(db_session, count=25)
+def test_second_page(client: TestClient, clean_db):
+    _seed_many_products(clean_db, count=25)
     response = client.get("/api/v1/products", params={"page": 2, "page_size": 24})
     assert response.status_code == 200
     body = response.json()
@@ -50,8 +50,8 @@ def test_second_page(client: TestClient, db_session):
     assert len(body["items"]) == 1  # 25 - 24 = 1 remaining
 
 
-def test_custom_page_size(client: TestClient, db_session):
-    _seed_many_products(db_session, count=10)
+def test_custom_page_size(client: TestClient, clean_db):
+    _seed_many_products(clean_db, count=10)
     response = client.get("/api/v1/products", params={"page_size": 5})
     assert response.status_code == 200
     body = response.json()
@@ -60,8 +60,8 @@ def test_custom_page_size(client: TestClient, db_session):
     assert body["total_pages"] == 2
 
 
-def test_page_beyond_range(client: TestClient, db_session):
-    _seed_many_products(db_session, count=5)
+def test_page_beyond_range(client: TestClient, clean_db):
+    _seed_many_products(clean_db, count=5)
     response = client.get("/api/v1/products", params={"page": 5, "page_size": 5})
     assert response.status_code == 200
     body = response.json()
@@ -69,11 +69,9 @@ def test_page_beyond_range(client: TestClient, db_session):
     assert body["total"] == 5
 
 
-def test_pagination_with_filter(client: TestClient, db_session):
-    _seed_many_products(db_session, count=10)
-    response = client.get(
-        "/api/v1/products", params={"brand": "BatchBrand", "page_size": 3}
-    )
+def test_pagination_with_filter(client: TestClient, clean_db):
+    _seed_many_products(clean_db, count=10)
+    response = client.get("/api/v1/products", params={"brand": "BatchBrand", "page_size": 3})
     assert response.status_code == 200
     body = response.json()
     assert body["total"] == 10

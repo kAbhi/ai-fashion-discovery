@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
 # Ensure the repository root (parent of backend/) is on sys.path so tests
@@ -39,6 +40,27 @@ def _ensure_test_schema():
     Base.metadata.create_all(engine)
     _TEST_SESSION_MAKER = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
     yield
+
+
+@pytest.fixture
+def clean_db(db_session: Session) -> Iterator[Session]:
+    """Clean all tables before each test to ensure test isolation."""
+    # Truncate all tables in reverse dependency order
+    tables = [
+        "product_interactions",
+        "user_preferences",
+        "wishlist_items",
+        "product_comparisons",
+        "merchant_listings",
+        "product_variants",
+        "products",
+        "shopping_sessions",
+    ]
+    for table in tables:
+        db_session.execute(text(f"TRUNCATE TABLE {table} CASCADE"))
+    db_session.commit()
+    yield db_session
+    db_session.rollback()
 
 
 @pytest.fixture

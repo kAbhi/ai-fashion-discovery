@@ -52,6 +52,40 @@ export interface HealthResponse {
   database: "ok" | "unavailable";
 }
 
+export interface BudgetRange {
+  min_inr?: number | null;
+  max_inr?: number | null;
+  currency: string;
+}
+
+export interface ShoppingIntent {
+  original_prompt: string;
+  occasion?: string | null;
+  product_categories: string[];
+  intended_usage?: string | null;
+  budget?: BudgetRange | null;
+  preferred_styles: string[];
+  preferred_colours: string[];
+  preferred_brands: string[];
+  explicit_exclusions: string[];
+  inferred_preferences: string[];
+  confidence_score?: number | null;
+  missing_information: string[];
+  requires_clarification: boolean;
+}
+
+export interface IntentExtractionRequest {
+  prompt: string;
+  session_id?: string | null;
+}
+
+export interface IntentExtractionResponse {
+  session_id: string;
+  intent: ShoppingIntent;
+  clarification_questions: string[];
+  should_proceed: boolean;
+}
+
 export interface ProductFilters {
   category?: string;
   subcategory?: string;
@@ -91,6 +125,15 @@ async function fetchJson<T>(
 
 export async function getHealth(): Promise<HealthResponse> {
   return fetchJson<HealthResponse>("/health");
+}
+
+export async function extractIntent(
+  request: IntentExtractionRequest
+): Promise<IntentExtractionResponse> {
+  return fetchJson<IntentExtractionResponse>("/api/v1/intent/extract", {
+    method: "POST",
+    body: JSON.stringify(request),
+  });
 }
 
 export async function listProducts(

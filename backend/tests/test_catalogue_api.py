@@ -4,11 +4,11 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from app.schemas.product import ProductFilters
 from app.repositories.product_repository import ProductRepository
+from app.schemas.product import ProductFilters
 
 
-def _seed_test_db(db_session):
+def _seed_test_db(clean_db):
     """Seed the test database with a minimal set of products for API tests."""
     from app.models.product import MerchantListing, Product, ProductVariant
 
@@ -51,15 +51,17 @@ def _seed_test_db(db_session):
         ),
     ]
     for p in products:
-        db_session.add(p)
-        db_session.flush()
-        db_session.add(
+        clean_db.add(p)
+        clean_db.flush()
+        clean_db.add(
             ProductVariant(
-                product_id=p.id, size="M", colour="Blue",
+                product_id=p.id,
+                size="M",
+                colour="Blue",
                 variant_attributes={"material": "cotton"},
             )
         )
-        db_session.add(
+        clean_db.add(
             MerchantListing(
                 product_id=p.id,
                 merchant="TestMerchant",
@@ -69,12 +71,12 @@ def _seed_test_db(db_session):
                 is_sample_data=True,
             )
         )
-    db_session.flush()
+    clean_db.flush()
     return products
 
 
-def test_list_products(client: TestClient, db_session):
-    products = _seed_test_db(db_session)
+def test_list_products(client: TestClient, clean_db):
+    products = _seed_test_db(clean_db)
     response = client.get("/api/v1/products")
     assert response.status_code == 200
     body = response.json()
@@ -92,8 +94,8 @@ def test_list_products(client: TestClient, db_session):
         assert "category" in item
 
 
-def test_get_product_detail(client: TestClient, db_session):
-    products = _seed_test_db(db_session)
+def test_get_product_detail(client: TestClient, clean_db):
+    products = _seed_test_db(clean_db)
     product_id = str(products[0].id)
     response = client.get(f"/api/v1/products/{product_id}")
     assert response.status_code == 200
@@ -105,13 +107,13 @@ def test_get_product_detail(client: TestClient, db_session):
     assert "merchant_listings" in body
 
 
-def test_get_product_not_found(client: TestClient, db_session):
+def test_get_product_not_found(client: TestClient, clean_db):
     response = client.get(f"/api/v1/products/{uuid4()}")
     assert response.status_code == 404
 
 
-def test_get_similar_products(client: TestClient, db_session):
-    products = _seed_test_db(db_session)
+def test_get_similar_products(client: TestClient, clean_db):
+    products = _seed_test_db(clean_db)
     product_id = str(products[0].id)
     response = client.get(f"/api/v1/products/{product_id}/similar")
     assert response.status_code == 200
@@ -121,17 +123,15 @@ def test_get_similar_products(client: TestClient, db_session):
     assert str(product_id) not in ids
 
 
-def test_get_similar_products_not_found(client: TestClient, db_session):
+def test_get_similar_products_not_found(client: TestClient, clean_db):
     response = client.get(f"/api/v1/products/{uuid4()}/similar")
     assert response.status_code == 404
 
 
-def test_get_merchant_listings(client: TestClient, db_session):
-    products = _seed_test_db(db_session)
+def test_get_merchant_listings(client: TestClient, clean_db):
+    products = _seed_test_db(clean_db)
     product_id = str(products[0].id)
-    response = client.get(
-        "/api/v1/merchant-listings", params={"product_id": product_id}
-    )
+    response = client.get("/api/v1/merchant-listings", params={"product_id": product_id})
     assert response.status_code == 200
     body = response.json()
     assert isinstance(body, list)
@@ -141,9 +141,9 @@ def test_get_merchant_listings(client: TestClient, db_session):
     assert body[0]["currency"] == "INR"
 
 
-def test_repository_direct_query(db_session):
+def test_repository_direct_query(clean_db):
     """Verify the repository layer works independently of the API."""
-    repo = ProductRepository(db_session)
+    repo = ProductRepository(clean_db)
     products, total = repo.list(filters=ProductFilters(), page=1, page_size=10)
     assert total >= 0
     assert isinstance(products, list)

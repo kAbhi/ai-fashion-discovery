@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { ProductCard } from "@/components/ui/product-card";
 import { ProductCardSkeleton } from "@/components/ui/skeleton";
 import { Navigation } from "@/components/navigation";
-import { getHealth, listProducts, Product } from "@/lib/api";
+import { extractIntent, getHealth, listProducts, Product } from "@/lib/api";
 
 const SUGGESTED_PROMPTS = [
   { text: "Wedding guest outfits", occasion: "wedding" },
@@ -35,6 +35,8 @@ export default function HomePage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [intentLoading, setIntentLoading] = useState(false);
+  const [intentError, setIntentError] = useState<string | null>(null);
 
   const checkBackend = async () => {
     try {
@@ -56,12 +58,24 @@ export default function HomePage() {
     }
   };
 
-  const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSearch = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (searchQuery.trim()) {
+    if (!searchQuery.trim()) return;
+
+    setIntentLoading(true);
+    setIntentError(null);
+
+    try {
+      const result = await extractIntent({ prompt: searchQuery.trim() });
       const url = new URL(window.location.origin + "/search");
       url.searchParams.set("q", searchQuery.trim());
+      url.searchParams.set("session_id", result.session_id);
       window.location.href = url.toString();
+    } catch (err) {
+      setIntentError(
+        err instanceof Error ? err.message : "Failed to understand your request"
+      );
+      setIntentLoading(false);
     }
   };
 
@@ -108,8 +122,27 @@ export default function HomePage() {
         {/* Search */}
         <section className="mb-8 rounded-xl border border-border p-6 sm:p-8 shadow-sm">
           <h2 className="text-xl font-semibold mb-4">What are you looking for?</h2>
+
+          {/* Intent loading state */}
+          {intentLoading && (
+            <div className="flex items-center gap-2 mb-4 text-sm text-muted-foreground">
+              <div className="h-3 w-3 rounded-full bg-muted animate-pulse" />
+              Understanding your request…
+            </div>
+          )}
+
+          {/* Intent error state */}
+          {intentError && (
+            <div className="rounded-xl border border-destructive/50 bg-destructive/10 p-4 text-destructive mb-4">
+              <p>{intentError}</p>
+            </div>
+          )}
+
           <form onSubmit={handleSearch} className="relative max-w-2xl">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground" aria-hidden="true" />
+            <Search
+              className="absolute left-4 top-1/2 -translate-y-1/2 size-5 text-muted-foreground"
+              aria-hidden="true"
+            />
             <input
               type="text"
               name="q"
@@ -117,14 +150,17 @@ export default function HomePage() {
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-12 pr-10 py-4 rounded-xl border border-border focus-ring focus-ring-offset-background w-full text-lg"
               placeholder="e.g., Find me something to wear to a friend's wedding"
+              required
               aria-label="Describe what you're looking for"
+              disabled={intentLoading}
             />
             <button
               type="submit"
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors"
+              disabled={intentLoading}
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-xl bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:pointer-events-none"
               aria-label="Search"
             >
-              Search
+              {intentLoading ? "Understanding…" : "Search"}
             </button>
           </form>
         </section>

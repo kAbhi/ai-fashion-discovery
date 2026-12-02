@@ -7,7 +7,7 @@ and works independently of any external API availability.
 """
 
 from abc import ABC, abstractmethod
-from typing import List, Optional
+from collections.abc import Sequence
 
 from app.models.product import Product
 from app.repositories.product_repository import ProductRepository
@@ -24,19 +24,17 @@ class ProductProvider(ABC):
         filters: ProductFilters,
         page: int,
         page_size: int,
-    ) -> tuple[List[Product], int]:
+    ) -> tuple[Sequence[Product], int]:
         """Return a paginated, filtered list of products and the total count."""
         raise NotImplementedError
 
     @abstractmethod
-    def get_product(self, product_id: str) -> Optional[Product]:
+    def get_product(self, product_id: str) -> Product | None:
         """Return a single product by ID, or None if not found."""
         raise NotImplementedError
 
     @abstractmethod
-    def find_similar(
-        self, *, product_id: str, limit: int = 6
-    ) -> List[Product]:
+    def find_similar(self, *, product_id: str, limit: int = 6) -> list[Product]:
         """Return products similar to the given product."""
         raise NotImplementedError
 
@@ -68,18 +66,14 @@ class SampleCatalogueProvider(ProductProvider):
         filters: ProductFilters,
         page: int,
         page_size: int,
-    ) -> tuple[List[Product], int]:
-        items, total = self._repository.list(
-            filters=filters, page=page, page_size=page_size
-        )
+    ) -> tuple[Sequence[Product], int]:
+        items, total = self._repository.list(filters=filters, page=page, page_size=page_size)
         return items, total
 
-    def get_product(self, product_id: str) -> Optional[Product]:
+    def get_product(self, product_id: str) -> Product | None:
         return self._repository.get(product_id)
 
-    def find_similar(
-        self, *, product_id: str, limit: int = 6
-    ) -> List[Product]:
+    def find_similar(self, *, product_id: str, limit: int = 6) -> list[Product]:
         return list(self._repository.find_similar(product_id=product_id, limit=limit))
 
 

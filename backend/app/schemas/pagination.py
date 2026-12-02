@@ -1,6 +1,6 @@
 """Generic pagination schemas used across catalogue and discovery endpoints."""
 
-from typing import Generic, List, Optional, TypeVar
+from typing import Generic, TypeVar
 
 from pydantic import BaseModel, Field
 
@@ -11,15 +11,13 @@ class PageParams(BaseModel):
     """Query parameters for paginated list endpoints."""
 
     page: int = Field(default=1, ge=1, description="1-based page number")
-    page_size: int = Field(
-        default=24, ge=1, le=100, description="Items per page (max 100)"
-    )
+    page_size: int = Field(default=24, ge=1, le=100, description="Items per page (max 100)")
 
 
 class PaginatedResponse(BaseModel, Generic[T]):
     """Standard paginated envelope."""
 
-    items: List[T]
+    items: list[T]
     total: int = Field(description="Total number of items matching the filters")
     page: int = Field(description="Current -based page number")
     page_size: int = Field(description="Items per page")
@@ -28,7 +26,7 @@ class PaginatedResponse(BaseModel, Generic[T]):
     @classmethod
     def create(
         cls,
-        items: List[T],
+        items: list[T],
         *,
         total: int,
         page: int,

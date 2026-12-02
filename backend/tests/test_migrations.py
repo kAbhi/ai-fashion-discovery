@@ -4,14 +4,13 @@ import subprocess
 import sys
 
 import pytest
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect
 
-from app.db.base import Base
 from app.db.session import get_engine
 
 
 @pytest.mark.db
-def test_all_model_tables_exist(db_session):
+def test_all_model_tables_exist(clean_db):
     """All tables defined in SQLAlchemy models exist in the database."""
     inspector = inspect(get_engine())
     table_names = set(inspector.get_table_names())
@@ -30,21 +29,30 @@ def test_all_model_tables_exist(db_session):
 
 
 @pytest.mark.db
-def test_alembic_version_table_exists(db_session):
+def test_alembic_version_table_exists(clean_db):
     """The alembic_version table exists (migrations have been run)."""
     inspector = inspect(get_engine())
     assert "alembic_version" in inspector.get_table_names()
 
 
 @pytest.mark.db
-def test_product_has_required_columns(db_session):
+def test_product_has_required_columns(clean_db):
     """Products table has the columns expected by the catalogue API."""
     inspector = inspect(get_engine())
     columns = {col["name"] for col in inspector.get_columns("products")}
     required = {
-        "id", "name", "brand", "category", "subcategory", "gender_audience",
-        "style_tags", "occasion_tags", "image_references", "is_sample_data",
-        "created_at", "updated_at",
+        "id",
+        "name",
+        "brand",
+        "category",
+        "subcategory",
+        "gender_audience",
+        "style_tags",
+        "occasion_tags",
+        "image_references",
+        "is_sample_data",
+        "created_at",
+        "updated_at",
     }
     assert required <= columns, f"Missing columns: {required - columns}"
 

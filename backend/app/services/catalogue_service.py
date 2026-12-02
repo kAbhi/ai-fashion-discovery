@@ -4,16 +4,17 @@ Coordinates between the repository and the API, translating ORM models into
 Pydantic response schemas. Keeps business logic out of route handlers.
 """
 
-from typing import Optional, Sequence
+from uuid import UUID
 
+from app.models.product import Product
 from app.repositories.product_repository import ProductRepository
 from app.schemas.pagination import PageParams
 from app.schemas.product import (
     MerchantListingOut,
+    PaginatedProductOut,
     ProductDetailOut,
     ProductFilters,
     ProductListItemOut,
-    PaginatedProductOut,
     SimilarProductOut,
 )
 
@@ -41,21 +42,17 @@ class CatalogueService:
             else 0,
         )
 
-    def get_product(self, product_id: str) -> Optional[ProductDetailOut]:
+    def get_product(self, product_id: UUID) -> ProductDetailOut | None:
         product = self.repository.get(product_id)
         if product is None:
             return None
         return ProductDetailOut.model_validate(product)
 
-    def get_merchant_listings(
-        self, *, product_id: str
-    ) -> Sequence[MerchantListingOut]:
+    def get_merchant_listings(self, *, product_id: UUID) -> list[MerchantListingOut]:
         listings = self.repository.list_merchant_listings(product_id=product_id)
         return [MerchantListingOut.model_validate(item) for item in listings]
 
-    def get_similar_products(
-        self, *, product_id: str, limit: int = 6
-    ) -> Sequence[SimilarProductOut]:
+    def get_similar_products(self, *, product_id: UUID, limit: int = 6) -> list[SimilarProductOut]:
         products = self.repository.find_similar(product_id=product_id, limit=limit)
         return [
             SimilarProductOut(
@@ -71,7 +68,7 @@ class CatalogueService:
             for p in products
         ]
 
-    def _to_list_item(self, product) -> ProductListItemOut:
+    def _to_list_item(self, product: Product) -> ProductListItemOut:
         return ProductListItemOut(
             id=product.id,
             name=product.name,
@@ -89,8 +86,8 @@ class CatalogueService:
         )
 
     @staticmethod
-    def _min_price(product) -> Optional[float]:
+    def _min_price(product: Product) -> float | None:
         listings = product.merchant_listings or []
         if not listings:
             return None
-        return min(l.current_price for l in listings)
+        return min(listing.current_price for listing in listings)

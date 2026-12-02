@@ -3,7 +3,7 @@
 from fastapi.testclient import TestClient
 
 
-def _seed_filter_products(db_session):
+def _seed_filter_products(clean_db):
     from app.models.product import MerchantListing, Product, ProductVariant
 
     products = [
@@ -39,10 +39,10 @@ def _seed_filter_products(db_session):
         ),
     ]
     for p in products:
-        db_session.add(p)
-        db_session.flush()
-        db_session.add(ProductVariant(product_id=p.id, size="M", colour="Blue"))
-        db_session.add(
+        clean_db.add(p)
+        clean_db.flush()
+        clean_db.add(ProductVariant(product_id=p.id, size="M", colour="Blue"))
+        clean_db.add(
             MerchantListing(
                 product_id=p.id,
                 merchant="TestMerchant",
@@ -52,12 +52,12 @@ def _seed_filter_products(db_session):
                 is_sample_data=True,
             )
         )
-    db_session.flush()
+    clean_db.flush()
     return products
 
 
-def test_filter_by_category(client: TestClient, db_session):
-    _seed_filter_products(db_session)
+def test_filter_by_category(client: TestClient, clean_db):
+    _seed_filter_products(clean_db)
     response = client.get("/api/v1/products", params={"category": "sneakers"})
     assert response.status_code == 200
     body = response.json()
@@ -65,8 +65,8 @@ def test_filter_by_category(client: TestClient, db_session):
     assert body["items"][0]["category"] == "sneakers"
 
 
-def test_filter_by_brand(client: TestClient, db_session):
-    _seed_filter_products(db_session)
+def test_filter_by_brand(client: TestClient, clean_db):
+    _seed_filter_products(clean_db)
     response = client.get("/api/v1/products", params={"brand": "Biba"})
     assert response.status_code == 200
     body = response.json()
@@ -74,8 +74,8 @@ def test_filter_by_brand(client: TestClient, db_session):
     assert body["items"][0]["brand"] == "Biba"
 
 
-def test_filter_by_occasion(client: TestClient, db_session):
-    _seed_filter_products(db_session)
+def test_filter_by_occasion(client: TestClient, clean_db):
+    _seed_filter_products(clean_db)
     response = client.get("/api/v1/products", params={"occasion": "office"})
     assert response.status_code == 200
     body = response.json()
@@ -83,8 +83,8 @@ def test_filter_by_occasion(client: TestClient, db_session):
     assert "office" in body["items"][0]["occasion_tags"]
 
 
-def test_filter_by_style(client: TestClient, db_session):
-    _seed_filter_products(db_session)
+def test_filter_by_style(client: TestClient, clean_db):
+    _seed_filter_products(clean_db)
     response = client.get("/api/v1/products", params={"style": "formal"})
     assert response.status_code == 200
     body = response.json()
@@ -92,8 +92,8 @@ def test_filter_by_style(client: TestClient, db_session):
     assert "formal" in body["items"][0]["style_tags"]
 
 
-def test_filter_by_multiple(client: TestClient, db_session):
-    _seed_filter_products(db_session)
+def test_filter_by_multiple(client: TestClient, clean_db):
+    _seed_filter_products(clean_db)
     response = client.get(
         "/api/v1/products",
         params={"category": "ethnic_wear", "brand": "Biba"},
@@ -104,8 +104,8 @@ def test_filter_by_multiple(client: TestClient, db_session):
     assert body["items"][0]["name"] == "Red Cotton Kurta"
 
 
-def test_filter_no_results(client: TestClient, db_session):
-    _seed_filter_products(db_session)
+def test_filter_no_results(client: TestClient, clean_db):
+    _seed_filter_products(clean_db)
     response = client.get("/api/v1/products", params={"category": "nonexistent"})
     assert response.status_code == 200
     body = response.json()

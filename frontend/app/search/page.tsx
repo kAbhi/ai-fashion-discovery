@@ -2,20 +2,26 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Search, ArrowLeft } from "lucide-react";
+import { Search, ArrowLeft, Sparkles } from "lucide-react";
 import { Navigation } from "@/components/navigation";
 import { ProductCard } from "@/components/ui/product-card";
 import { ProductCardSkeleton } from "@/components/ui/skeleton";
-import { listProducts, Product } from "@/lib/api";
-
+import {
+  extractIntent,
+  listProducts,
+  Product,
+  ShoppingIntent,
+} from "@/lib/api";
 
 export default function SearchResultsPage() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
+  const [sessionId, setSessionId] = useState("");
   const [initialized, setInitialized] = useState(false);
 
   const [results, setResults] = useState<Product[]>([]);
   const [total, setTotal] = useState(0);
+  const [intent, setIntent] = useState<ShoppingIntent | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,6 +31,7 @@ export default function SearchResultsPage() {
     if (typeof window !== "undefined") {
       const searchParams = new URLSearchParams(window.location.search);
       setQuery(searchParams.get("q") || "");
+      setSessionId(searchParams.get("session_id") || "");
       setPage(parseInt(searchParams.get("page") || "1", 10));
       setInitialized(true);
     }
@@ -43,9 +50,7 @@ export default function SearchResultsPage() {
       setResults(result.items);
       setTotal(result.total);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to load results"
-      );
+      setError(err instanceof Error ? err.message : "Failed to load results");
     } finally {
       setLoading(false);
     }
@@ -54,6 +59,13 @@ export default function SearchResultsPage() {
   useEffect(() => {
     void loadResults();
   }, [query, page, initialized]);
+
+  // Fetch intent if we have a session_id
+  useEffect(() => {
+    // Intent was stored by the homepage extraction call.
+    // The GET endpoint can be called here in a later phase to retrieve it.
+    return;
+  }, [sessionId, initialized]);
 
   const totalPages = Math.ceil(total / pageSize);
 
@@ -74,6 +86,61 @@ export default function SearchResultsPage() {
             </p>
           </div>
         </header>
+
+        {/* Intent summary card */}
+        {intent && (
+          <section className="mb-8 rounded-xl border border-border p-4 sm:p-6 shadow-sm">
+            <h2 className="text-lg font-semibold mb-3">Your request understood</h2>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              {intent.occasion && (
+                <>
+                  <dt className="text-muted-foreground">Occasion</dt>
+                  <dd className="font-medium">{intent.occasion}</dd>
+                </>
+              )}
+              {intent.product_categories.length > 0 && (
+                <>
+                  <dt className="text-muted-foreground">Categories</dt>
+                  <dd className="font-medium">
+                    {intent.product_categories.join(", ")}
+                  </dd>
+                </>
+              )}
+              {intent.budget?.max_inr && (
+                <>
+                  <dt className="text-muted-foreground">Max budget</dt>
+                  <dd className="font-medium">₹{intent.budget.max_inr}</dd>
+                </>
+              )}
+              {intent.preferred_styles.length > 0 && (
+                <>
+                  <dt className="text-muted-foreground">Styles</dt>
+                  <dd className="font-medium">
+                    {intent.preferred_styles.join(", ")}
+                  </dd>
+                </>
+              )}
+              {intent.explicit_exclusions.length > 0 && (
+                <>
+                  <dt className="text-muted-foreground">Exclusions</dt>
+                  <dd className="font-medium text-destructive">
+                    {intent.explicit_exclusions.join(", ")}
+                  </dd>
+                </>
+              )}
+            </dl>
+            {intent.missing_information.length > 0 && (
+              <div className="mt-3 text-xs text-muted-foreground">
+                <p className="mb-1">We&apos;d love to know more:</p>
+                <ul className="list-disc list-inside space-y-1">
+                  {intent.missing_information.map((m) => (
+                    <li key={m}>{m}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Error state */}
         {error && (
@@ -116,10 +183,10 @@ export default function SearchResultsPage() {
                 <button
                   disabled={page <= 1}
                   onClick={() => {
-                  const url = new URL(window.location.href);
-                  url.searchParams.set("page", String(page - 1));
-                  window.location.href = url.toString();
-                }}
+                    const url = new URL(window.location.href);
+                    url.searchParams.set("page", String(page - 1));
+                    window.location.href = url.toString();
+                  }}
                   className="px-3 py-2 rounded-lg border border-border disabled:opacity-50 disabled:pointer-events-none text-sm hover:bg-muted"
                 >
                   Previous
@@ -127,10 +194,10 @@ export default function SearchResultsPage() {
                 <button
                   disabled={page >= totalPages || totalPages === 0}
                   onClick={() => {
-                  const url = new URL(window.location.href);
-                  url.searchParams.set("page", String(page + 1));
-                  window.location.href = url.toString();
-                }}
+                    const url = new URL(window.location.href);
+                    url.searchParams.set("page", String(page + 1));
+                    window.location.href = url.toString();
+                  }}
                   className="px-3 py-2 rounded-lg border border-border disabled:opacity-50 disabled:pointer-events-none text-sm hover:bg-muted"
                 >
                   Next
